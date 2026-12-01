@@ -21,10 +21,10 @@ fn getTotal(items: []Occ) u64 {
 }
 
 pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, '\n');
 
-    var map: std.AutoHashMap(u64, usize) = .init(init.gpa);
-    defer map.deinit();
+    var map: std.AutoHashMap(u64, usize) = .init(arena);
 
     while (it.next()) |token| {
         const key = try std.fmt.parseInt(u64, token, 10);
@@ -33,11 +33,10 @@ pub fn main(init: std.process.Init) !void {
     }
 
     var entries: std.ArrayList(Occ) = .empty;
-    defer entries.deinit(init.gpa);
 
     var map_it = map.iterator();
     while (map_it.next()) |entry| {
-        try entries.append(init.gpa, .{
+        try entries.append(arena, .{
             .id = entry.key_ptr.*,
             .count = entry.value_ptr.*,
         });
