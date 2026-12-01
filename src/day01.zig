@@ -1,9 +1,9 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day01.txt");
+const input = @embedFile("data/day01.in");
 
-fn product(items: []u64) u64 {
+fn product(items: []const u64) u64 {
     var total: u64 = 1;
     for (items) |item| {
         total *= item;
