@@ -23,14 +23,12 @@ pub fn main(init: std.process.Init) !void {
         entry.value_ptr.* += 1;
     }
 
-    const ByCountDesc = struct {
+    map.sort(struct {
         values: []const usize,
         pub fn lessThan(ctx: @This(), a: usize, b: usize) bool {
             return ctx.values[a] > ctx.values[b];
         }
-    };
-
-    map.sort(ByCountDesc{ .values = map.values() });
+    }{ .values = map.values() });
 
     const ids = map.keys();
     print("p1: {}\n", .{product(ids[0..3])});
