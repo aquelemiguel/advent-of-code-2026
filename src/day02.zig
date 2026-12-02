@@ -8,12 +8,12 @@ fn rank(c: u8) usize {
     return std.mem.findScalar(u8, colors, c).?;
 }
 
-fn distance(sequence: []const u8) i32 {
-    var it: i32 = 0;
+fn distance(sequence: []const u8) usize {
+    var it: usize = 0;
 
     for (sequence) |token| {
-        const next: i32 = @as(i32, @intCast(rank(token))) - @mod(it, 6);
-        it += if (next <= 0) 6 + next else next;
+        const step = (rank(token) + colors.len - it % colors.len) % colors.len;
+        it += if (step == 0) colors.len else step;
     }
     return it;
 }
