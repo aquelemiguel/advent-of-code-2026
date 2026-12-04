@@ -3,7 +3,7 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day04.in");
 
-fn fix(alloc: std.mem.Allocator, bar: []const u8) !usize {
+fn fix(bar: []const u8) !usize {
     var step: usize = 0;
     var fixed: bool = false;
 
@@ -12,17 +12,20 @@ fn fix(alloc: std.mem.Allocator, bar: []const u8) !usize {
         step += 1;
 
         for (0..step) |start| {
-            var it2 = std.mem.window(u8, bar[start..], 1, step);
-            var set: std.StringHashMap(void) = .init(alloc);
+            var i = start;
+            var color: ?u8 = null;
 
-            while (it2.next()) |color| {
-                if (color[0] == '?') continue;
-                try set.put(color, {});
-            }
+            while (i < bar.len) : (i += step) {
+                if (bar[i] == '?') continue;
 
-            if (set.count() > 1) {
-                fixed = false;
-                break;
+                if (color) |c| {
+                    if (c != bar[i]) {
+                        fixed = false;
+                        break;
+                    }
+                } else {
+                    color = bar[i];
+                }
             }
         }
     }
@@ -35,11 +38,11 @@ pub fn main(init: std.process.Init) !void {
 
     var total: usize = 0;
     while (it.next()) |bar| {
-        total += try fix(arena, bar);
+        total += try fix(bar);
     }
 
     const cleaned = try std.mem.replaceOwned(u8, arena, input, "\n", "");
-    const giant = try fix(arena, cleaned);
+    const giant = try fix(cleaned);
 
     print("p1: {d}\np2: {d}\n", .{ total, giant });
 }
