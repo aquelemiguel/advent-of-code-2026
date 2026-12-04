@@ -3,22 +3,21 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day04.in");
 
-fn fix(bar: []const u8) !usize {
-    var step: usize = 0;
+fn fix(bar: []const u8) usize {
+    var step: usize = 1;
 
-    more: while (true) {
-        step += 1;
-
+    more: while (true) : (step += 1) {
         for (0..step) |start| {
             var i = start;
             var color: ?u8 = null;
 
             while (i < bar.len) : (i += step) {
-                if (bar[i] == '?') continue;
+                const curr = bar[i];
+                if (curr == '?') continue;
                 if (color) |c| {
-                    if (c != bar[i]) continue :more;
+                    if (c != curr) continue :more;
                 } else {
-                    color = bar[i];
+                    color = curr;
                 }
             }
         }
@@ -32,11 +31,11 @@ pub fn main(init: std.process.Init) !void {
 
     var total: usize = 0;
     while (it.next()) |bar| {
-        total += try fix(bar);
+        total += fix(bar);
     }
 
     const cleaned = try std.mem.replaceOwned(u8, arena, input, "\n", "");
-    const giant = try fix(cleaned);
+    const giant = fix(cleaned);
 
     print("p1: {d}\np2: {d}\n", .{ total, giant });
 }
