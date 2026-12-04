@@ -5,10 +5,8 @@ const input = @embedFile("data/day04.in");
 
 fn fix(bar: []const u8) !usize {
     var step: usize = 0;
-    var fixed: bool = false;
 
-    while (!fixed) {
-        fixed = true;
+    more: while (true) {
         step += 1;
 
         for (0..step) |start| {
@@ -17,19 +15,15 @@ fn fix(bar: []const u8) !usize {
 
             while (i < bar.len) : (i += step) {
                 if (bar[i] == '?') continue;
-
                 if (color) |c| {
-                    if (c != bar[i]) {
-                        fixed = false;
-                        break;
-                    }
+                    if (c != bar[i]) continue :more;
                 } else {
                     color = bar[i];
                 }
             }
         }
+        return step;
     }
-    return step;
 }
 
 pub fn main(init: std.process.Init) !void {
