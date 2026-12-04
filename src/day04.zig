@@ -35,7 +35,5 @@ pub fn main(init: std.process.Init) !void {
     }
 
     const cleaned = try std.mem.replaceOwned(u8, arena, input, "\n", "");
-    const giant = fix(cleaned);
-
-    print("p1: {d}\np2: {d}\n", .{ total, giant });
+    print("p1: {d}\np2: {d}\n", .{ total, fix(cleaned) });
 }
