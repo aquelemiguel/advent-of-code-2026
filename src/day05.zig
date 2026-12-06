@@ -37,31 +37,26 @@ fn parse(op: []const u8, n: u32) !u32 {
     return n * 10 + a;
 }
 
-pub fn main(init: std.process.Init) !void {
-    const arena = init.arena.allocator();
-    var it = std.mem.tokenizeScalar(u8, input, ' ');
-
-    var btns: std.ArrayList([]const u8) = .empty;
-
-    while (it.next()) |op| {
-        try btns.append(arena, op);
-    }
+fn visit(retries: usize, items: [][]const u8) !u32 {
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
 
     var total: u32 = 0;
-    var visited: std.AutoHashMap(u32, void) = .init(arena);
+    var visited: std.AutoHashMap(u32, void) = .init(allocator);
     try visited.put(0, {});
 
-    while (true) {
+    for (0..retries) |_| {
         var temp: std.ArrayList(u32) = .empty;
         var it2 = visited.keyIterator();
 
         while (it2.next()) |val| {
-            try temp.append(arena, val.*);
+            try temp.append(allocator, val.*);
         }
 
         var retry = false;
         for (temp.items) |val| {
-            for (btns.items) |op| {
+            for (items) |op| {
                 const new = std.math.clamp(try parse(op, val), 0, 9999);
                 const res = try visited.getOrPut(new);
 
@@ -75,6 +70,19 @@ pub fn main(init: std.process.Init) !void {
             break;
         }
     }
+    return total;
+}
 
-    print("p2: {d}\n", .{total});
+pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
+    var it = std.mem.tokenizeScalar(u8, input, ' ');
+
+    var btns: std.ArrayList([]const u8) = .empty;
+
+    while (it.next()) |op| {
+        try btns.append(arena, op);
+    }
+
+    print("p1: {d}\n", .{try visit(3, btns.items)});
+    print("p2: {d}\n", .{try visit(std.math.maxInt(usize), btns.items)});
 }
