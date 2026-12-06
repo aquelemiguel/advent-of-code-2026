@@ -3,71 +3,38 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day05.in");
 
-const Set = std.AutoHashMap(u32, void);
-
-const Calc = struct {
-    total: u32 = 0,
-
-    fn digit(this: *@This(), n: u32) void {
-        const res = this.total * 10 + n;
-        print("before: {d}, after: {d}\n", .{ this.total, res });
-        this.total = res;
-    }
-    fn mul(this: *@This(), n: u32) void {
-        this.total *= n;
-    }
-    fn div(this: *@This(), n: u32) void {
-        this.total /= n;
-    }
-    fn replace(this: *@This(), a: []const u8, b: []const u8) !void {
+fn parse(op: []const u8, n: u32) !u32 {
+    if (std.mem.eql(u8, op, "[oct]")) {
         var buf: [32]u8 = undefined;
-        const s = try std.mem.print(&buf, "{d}", .{this.total});
+        const s = try std.mem.print(&buf, "{o}", .{n});
+        return try std.fmt.parseInt(u32, s, 10);
+    }
+    if (std.mem.eql(u8, op, "[bksp]")) {
+        return n / 10;
+    }
+    if (std.mem.findScalar(u8, op, '/') != null) {
+        const a = try std.fmt.parseInt(u32, op[2 .. op.len - 1], 10);
+        return n / a;
+    }
+    if (std.mem.findScalar(u8, op, '*') != null) {
+        const a = try std.fmt.parseInt(u32, op[2 .. op.len - 1], 10);
+        return n * a;
+    }
+    if (std.mem.findAny(u8, op, "->") != null) {
+        const sep = std.mem.findAny(u8, op, "->").?;
+
+        var buf: [32]u8 = undefined;
+        const s = try std.mem.print(&buf, "{d}", .{n});
 
         const allocator = std.heap.page_allocator;
-        const replaced = try std.mem.replaceOwned(u8, allocator, s, a, b);
+        const replaced = try std.mem.replaceOwned(u8, allocator, s, op[1..sep], op[sep + 2 .. op.len - 1]);
         defer allocator.free(replaced);
 
-        this.total = try std.fmt.parseInt(u8, replaced, 10);
-    }
-    fn octal(this: *@This()) !void {
-        var buf: [32]u8 = undefined;
-        const s = try std.mem.print(&buf, "{o}", .{this.total});
-        this.total = try std.fmt.parseInt(u8, s, 10);
-    }
-    fn backspace(this: *@This()) void {
-        this.total /= 10;
-    }
-};
-
-fn dfs(op: ?[]const u8, calc: Calc, level: u32, items: [][]const u8, set: *Set) !void {
-    if (level > 3) return;
-    var next = calc;
-
-    if (op) |o| {
-        if (std.mem.eql(u8, o, "[oct]")) {
-            try next.octal();
-        } else if (std.mem.eql(u8, o, "[bksp]")) {
-            next.backspace();
-        } else if (std.mem.findAny(u8, o, "->") != null) {
-            const sep = std.mem.findAny(u8, o, "->").?;
-            try next.replace(o[1..sep], o[sep + 2 .. o.len - 1]);
-        } else if (std.mem.findScalar(u8, o, '/') != null) {
-            const n = try std.fmt.parseInt(u8, o[2 .. o.len - 1], 10);
-            next.div(n);
-        } else if (std.mem.findScalar(u8, o, '*') != null) {
-            const n = try std.fmt.parseInt(u8, o[2 .. o.len - 1], 10);
-            next.mul(n);
-        } else {
-            const n = try std.fmt.parseInt(u8, o[1 .. o.len - 1], 10);
-            next.digit(n);
-        }
+        return try std.fmt.parseInt(u32, replaced, 10);
     }
 
-    try set.put(next.total, {});
-
-    for (0..items.len) |i| {
-        try dfs(items[i], next, level + 1, items, set);
-    }
+    const a = try std.fmt.parseInt(u32, op[1 .. op.len - 1], 10);
+    return n * 10 + a;
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -80,15 +47,34 @@ pub fn main(init: std.process.Init) !void {
         try btns.append(arena, op);
     }
 
-    var set: Set = .init(arena);
-    try dfs(null, Calc{}, 0, btns.items, &set);
-
-    var it2 = set.keyIterator();
     var total: u32 = 0;
-    while (it2.next()) |num| {
-        print("{d}\n", .{num.*});
-        total += num.*;
+    var visited: std.AutoHashMap(u32, void) = .init(arena);
+    try visited.put(0, {});
+
+    while (true) {
+        var temp: std.ArrayList(u32) = .empty;
+        var it2 = visited.keyIterator();
+
+        while (it2.next()) |val| {
+            try temp.append(arena, val.*);
+        }
+
+        var retry = false;
+        for (temp.items) |val| {
+            for (btns.items) |op| {
+                const new = std.math.clamp(try parse(op, val), 0, 9999);
+                const res = try visited.getOrPut(new);
+
+                if (!res.found_existing) {
+                    total += res.key_ptr.*;
+                    retry = true;
+                }
+            }
+        }
+        if (!retry) {
+            break;
+        }
     }
 
-    print("p1: {d}\n", .{total});
+    print("p2: {d}\n", .{total});
 }
