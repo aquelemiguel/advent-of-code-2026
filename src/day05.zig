@@ -13,26 +13,17 @@ fn parse(op: []const u8, n: u32) !u32 {
         return n / 10;
     }
     if (std.mem.findScalar(u8, op, '/') != null) {
-        const a = try std.fmt.parseInt(u32, op[2 .. op.len - 1], 10);
-        return n / a;
+        return n / (op[2] - '0');
     }
     if (std.mem.findScalar(u8, op, '*') != null) {
-        const a = try std.fmt.parseInt(u32, op[2 .. op.len - 1], 10);
-        return n * a;
+        return n * (op[2] - '0');
     }
-    if (std.mem.findAny(u8, op, "->") != null) {
-        const sep = std.mem.findAny(u8, op, "->").?;
-
+    if (std.mem.cut(u8, op, "->")) |parts| {
         var buf: [32]u8 = undefined;
         const s = try std.mem.print(&buf, "{d}", .{n});
-
-        const allocator = std.heap.page_allocator;
-        const replaced = try std.mem.replaceOwned(u8, allocator, s, op[1..sep], op[sep + 2 .. op.len - 1]);
-        defer allocator.free(replaced);
-
-        return try std.fmt.parseInt(u32, replaced, 10);
+        std.mem.replaceScalar(u8, s, parts[0][1], parts[1][0]);
+        return try std.fmt.parseInt(u32, s, 10);
     }
-
     const a = try std.fmt.parseInt(u32, op[1 .. op.len - 1], 10);
     return n * 10 + a;
 }
@@ -57,7 +48,7 @@ fn visit(retries: usize, items: [][]const u8) !u32 {
         var retry = false;
         for (temp.items) |val| {
             for (items) |op| {
-                const new = std.math.clamp(try parse(op, val), 0, 9999);
+                const new = @min(try parse(op, val), 9999);
                 const res = try visited.getOrPut(new);
 
                 if (!res.found_existing) {
@@ -66,9 +57,7 @@ fn visit(retries: usize, items: [][]const u8) !u32 {
                 }
             }
         }
-        if (!retry) {
-            break;
-        }
+        if (!retry) break;
     }
     return total;
 }
@@ -77,12 +66,11 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, ' ');
 
-    var btns: std.ArrayList([]const u8) = .empty;
-
+    var ops: std.ArrayList([]const u8) = .empty;
     while (it.next()) |op| {
-        try btns.append(arena, op);
+        try ops.append(arena, op);
     }
 
-    print("p1: {d}\n", .{try visit(3, btns.items)});
-    print("p2: {d}\n", .{try visit(std.math.maxInt(usize), btns.items)});
+    print("p1: {d}\n", .{try visit(3, ops.items)});
+    print("p2: {d}\n", .{try visit(std.math.maxInt(usize), ops.items)});
 }
