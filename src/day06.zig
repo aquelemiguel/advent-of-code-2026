@@ -3,10 +3,14 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day06.in");
 
-const L1 = Pos{ .x = 47, .y = 30 };
-const L2 = Pos{ .x = 29, .y = 59 };
-const L3 = Pos{ .x = 56, .y = 35 };
-const TARGET = "2026";
+const Graph = std.StringHashMap(std.StringHashMap(void));
+
+const beacons = [_]struct { id: []const u8, at: Pos }{
+    .{ .id = "1", .at = .{ .x = 47, .y = 30 } },
+    .{ .id = "2", .at = .{ .x = 29, .y = 59 } },
+    .{ .id = "3", .at = .{ .x = 56, .y = 35 } },
+};
+const target = "2026";
 
 const Pos = struct {
     x: isize,
@@ -18,12 +22,20 @@ const Pos = struct {
     fn sub(a: Pos, b: Pos) Pos {
         return Pos{ .x = a.x - b.x, .y = a.y - b.y };
     }
-    fn eql(a: Pos, b: Pos) bool {
-        return a.x == b.x and a.y == b.y;
-    }
 };
 
-const Graph = std.StringHashMap(std.StringHashMap(void));
+const Placer = struct {
+    arena: std.mem.Allocator,
+    cells: []?[]const u8,
+    locked: std.StringHashMap(void),
+    queue: std.Deque(usize) = .empty,
+
+    fn place(this: *@This(), idx: usize, id: []const u8) !void {
+        this.cells[idx] = id;
+        try this.locked.put(id, {});
+        try this.queue.pushBack(this.arena, idx);
+    }
+};
 
 const Grid = struct {
     n: usize,
@@ -31,85 +43,60 @@ const Grid = struct {
 
     fn init(arena: std.mem.Allocator, graph: Graph) !Grid {
         const n: usize = std.math.sqrt(graph.count());
-        const cells = try arena.alloc(?[]const u8, n * n);
-        @memset(cells, null);
+        var p: Placer = .{
+            .arena = arena,
+            .cells = try arena.alloc(?[]const u8, n * n),
+            .locked = .init(arena),
+        };
+        @memset(p.cells, null);
 
         var git = graph.iterator();
         const start = while (git.next()) |entry| {
             if (entry.value_ptr.*.count() == 2) break entry.key_ptr.*;
-        } else null;
+        } else unreachable;
 
-        cells[0] = start.?;
+        var kit = graph.get(start).?.keyIterator();
+        try p.place(0, start);
+        try p.place(1, kit.next().?.*);
+        try p.place(n, kit.next().?.*);
 
-        var kit = graph.get(start.?).?.keyIterator();
-        cells[1] = kit.next().?.*;
-        cells[n] = kit.next().?.*;
+        while (p.queue.popFront()) |idx| {
+            const x = idx % n;
+            const y = idx / n;
+            if (x == n - 1) continue;
 
-        const Entry = struct { id: []const u8, idx: usize };
+            const curr = graph.get(p.cells[idx].?).?;
 
-        var queue: std.Deque(Entry) = .empty;
-        try queue.pushBack(arena, Entry{ .id = cells[1].?, .idx = 1 });
-        try queue.pushBack(arena, Entry{ .id = cells[n].?, .idx = n });
-
-        var locked: std.StringHashMap(void) = .init(arena);
-        try locked.put(cells[0].?, {});
-        try locked.put(cells[1].?, {});
-        try locked.put(cells[n].?, {});
-
-        while (queue.popFront()) |head| {
-            const x = head.idx % n;
-            const y = head.idx / n;
-
-            if (head.idx % n >= n - 1) {
-                continue;
-            }
-
-            if (x < n and y > 0) {
-                const tr = cells[(y - 1) * n + (x + 1)].?;
+            if (y > 0) {
+                const tr = p.cells[(y - 1) * n + (x + 1)].?;
 
                 var trit = graph.get(tr).?.keyIterator();
                 const common = while (trit.next()) |k| {
-                    const curr = graph.get(head.id).?;
-                    if (curr.contains(k.*) and !locked.contains(k.*)) break k.*;
+                    if (curr.contains(k.*) and !p.locked.contains(k.*)) break k.*;
                 } else null;
 
-                if (common) |c| {
-                    const pos = y * n + x + 1;
-                    cells[pos] = c;
-                    try locked.put(c, {});
-                    try queue.pushBack(arena, Entry{ .id = c, .idx = pos });
-                }
+                if (common) |c| try p.place(idx + 1, c);
 
-                var currit = graph.get(head.id).?.keyIterator();
+                var currit = curr.keyIterator();
                 const remaining = while (currit.next()) |k| {
-                    if (!locked.contains(k.*)) break k.*;
+                    if (!p.locked.contains(k.*)) break k.*;
                 } else null;
 
-                if (remaining) |r| {
-                    const pos2 = (y + 1) * n + x;
-                    cells[pos2] = r;
-                    try locked.put(r, {});
-                    try queue.pushBack(arena, Entry{ .id = r, .idx = pos2 });
-                }
+                if (remaining) |r| try p.place(idx + n, r);
             } else {
-                var currit = graph.get(head.id).?.keyIterator();
+                var currit = curr.keyIterator();
                 const remaining = while (currit.next()) |k| {
                     const connections = graph.get(k.*).?.count();
-                    if (!locked.contains(k.*) and connections != 4) break k.*;
+                    if (!p.locked.contains(k.*) and connections != 4) break k.*;
                 } else null;
 
-                if (remaining) |r| {
-                    const pos = y * n + x + 1;
-                    cells[pos] = r;
-                    try locked.put(r, {});
-                    try queue.pushBack(arena, Entry{ .id = r, .idx = pos });
-                }
+                if (remaining) |r| try p.place(idx + 1, r);
             }
         }
-        return .{ .n = n, .cells = cells };
+        return .{ .n = n, .cells = p.cells };
     }
 
-    fn find2d(this: @This(), needle: []const u8) ?Pos {
+    fn find(this: @This(), needle: []const u8) ?Pos {
         return for (0..this.n * this.n) |i| {
             if (std.mem.eql(u8, this.cells[i].?, needle)) {
                 break Pos{ .x = @intCast(i % this.n), .y = @intCast(i / this.n) };
@@ -117,7 +104,12 @@ const Grid = struct {
         } else null;
     }
 
-    fn mirror(this: @This()) void {
+    fn center(this: @This()) []const u8 {
+        return this.cells[(this.n / 2 * this.n) + this.n / 2].?;
+    }
+
+    fn rotate(this: @This()) void {
+        this.transpose();
         for (0..this.n) |y| {
             std.mem.reverse(?[]const u8, this.cells[y * this.n ..][0..this.n]);
         }
@@ -129,6 +121,15 @@ const Grid = struct {
                 std.mem.swap(?[]const u8, &this.cells[y * this.n + x], &this.cells[x * this.n + y]);
             }
         }
+    }
+
+    fn origin(this: @This()) ?Pos {
+        const o = beacons[0].at.sub(this.find(beacons[0].id).?);
+        return for (beacons) |b| {
+            if (!std.meta.eql(o.add(this.find(b.id).?), b.at)) {
+                break null;
+            }
+        } else o;
     }
 };
 
@@ -152,28 +153,15 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    const n = std.math.sqrt(graph.count());
     const grid = try Grid.init(arena, graph);
-
-    const center = grid.cells[(n / 2 * n) + n / 2].?;
-    print("p1: {s}\n", .{center});
+    print("p1: {s}\n", .{grid.center()});
 
     for (0..2) |_| {
         for (0..4) |_| {
-            grid.transpose();
-            grid.mirror();
-
-            const pos1 = grid.find2d("1").?;
-            const pos2 = grid.find2d("2").?;
-            const pos3 = grid.find2d("3").?;
-
-            if (pos1.sub(pos2).eql(Pos{ .x = L1.x - L2.x, .y = L1.y - L2.y }) and pos2.sub(pos3).eql(Pos{ .x = L2.x - L3.x, .y = L2.y - L3.y }) and pos1.sub(pos3).eql(Pos{ .x = L1.x - L3.x, .y = L1.y - L3.y })) {
-                const origin = L1.sub(pos1);
-
-                const pos7 = grid.find2d(TARGET).?;
-
-                const solution = origin.add(pos7);
-                print("p2: {d},{d}\n", .{ solution.x, solution.y });
+            grid.rotate();
+            if (grid.origin()) |o| {
+                const t = o.add(grid.find(target).?);
+                print("p2: {d},{d}\n", .{ t.x, t.y });
                 return;
             }
         }
