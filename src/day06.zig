@@ -51,11 +51,9 @@ pub fn main(init: std.process.Init) !void {
     while (it.next()) |instr| {
         const parts = std.mem.cutScalar(u8, instr, '-').?;
         const start_id = parts[0];
-        // print("node with root: {s}\n", .{start_id});
 
         var it2 = std.mem.splitScalar(u8, parts[1], ',');
         while (it2.next()) |end_id| {
-            // print("connected to: {s}\n", .{end_id});
             const start_node = try graph.getOrPutValue(start_id, .init(arena));
             try start_node.value_ptr.put(end_id, {});
 
@@ -91,22 +89,16 @@ pub fn main(init: std.process.Init) !void {
     try locked.put(grid[n].?, {});
 
     while (queue.popFront()) |head| {
-        // print("now visiting {s}\n", .{head.id});
-
-        // check top-right...
         const x = head.idx % n;
         const y = head.idx / n;
 
         if (head.idx % n >= n - 1) {
-            // print("ignoring {s} because it's at an edge/corner\n", .{head.id});
             continue;
         }
 
         if (x < n and y > 0) {
             const tr = grid[(y - 1) * n + (x + 1)].?;
-            // print("for head {s}, TL is {d} {d}, which is {s}\n", .{ head.id, x, y, tr });
 
-            // check common between both
             var trit = graph.get(tr).?.keyIterator();
             const common = while (trit.next()) |k| {
                 const curr = graph.get(head.id).?;
@@ -118,7 +110,6 @@ pub fn main(init: std.process.Init) !void {
                 grid[pos] = c;
                 try locked.put(c, {});
                 try queue.pushBack(arena, Entry{ .id = c, .idx = pos });
-                // print("the common is {s}, added it\n", .{common.?});
             }
 
             // put underneath, we already know
@@ -132,15 +123,11 @@ pub fn main(init: std.process.Init) !void {
                 grid[pos2] = r;
                 try locked.put(r, {});
                 try queue.pushBack(arena, Entry{ .id = r, .idx = pos2 });
-
-                // print("the remaining is {s}, added it\n", .{r});
             }
         } else {
-            // if top-right is out of bounds, this must be connected to an edge
             var currit = graph.get(head.id).?.keyIterator();
             const remaining = while (currit.next()) |k| {
                 const connections = graph.get(k.*).?.count();
-                // print("has {d} connections\n", .{connections});
                 if (!locked.contains(k.*) and connections != 4) break k.*;
             } else null;
 
@@ -149,12 +136,9 @@ pub fn main(init: std.process.Init) !void {
                 grid[pos] = r;
                 try locked.put(r, {});
                 try queue.pushBack(arena, Entry{ .id = r, .idx = pos });
-                // print("out of bounds, must be then {s} to the right\n", .{r});
             }
         }
     }
-
-    print("{any}\n", .{grid});
 
     const center = grid[(n / 2 * n) + n / 2].?;
     print("p1: {s}\n", .{center});
@@ -162,16 +146,12 @@ pub fn main(init: std.process.Init) !void {
     for (0..4) |_| {
         transpose(grid, n);
         mirror(grid, n);
-        // print("rotated: {any}\n", .{grid});
 
         const pos1 = find2d(grid, n, "1").?;
-        // print("1: {any}\n", .{pos1});
 
         const pos2 = find2d(grid, n, "2").?;
-        // print("2: {any}\n", .{pos2});
 
         const pos3 = find2d(grid, n, "3").?;
-        // print("3: {any}\n", .{pos3});
 
         const m1 = Pos{ .x = 47, .y = 30 };
         const m2 = Pos{ .x = 29, .y = 59 };
@@ -179,13 +159,11 @@ pub fn main(init: std.process.Init) !void {
 
         if (pos1.sub(pos2).eql(Pos{ .x = m1.x - m2.x, .y = m1.y - m2.y }) and pos2.sub(pos3).eql(Pos{ .x = m2.x - m3.x, .y = m2.y - m3.y }) and pos1.sub(pos3).eql(Pos{ .x = m1.x - m3.x, .y = m1.y - m3.y })) {
             const origin = m1.sub(pos1);
-            // print("origin is: {any}\n", .{origin});
 
             const pos7 = find2d(grid, n, "2026").?;
-            // print("we're good: {any}\n", .{pos7});
 
             const solution = origin.add(pos7);
-            print("p2: {any}\n", .{solution});
+            print("p2: {d},{d}\n", .{ solution.x, solution.y });
         }
     }
 }
