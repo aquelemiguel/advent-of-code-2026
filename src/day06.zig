@@ -109,24 +109,24 @@ const Grid = struct {
         return .{ .n = n, .cells = cells };
     }
 
-    fn find2d(haystack: []?[]const u8, n: usize, needle: []const u8) ?Pos {
-        return for (0..n * n) |i| {
-            if (std.mem.eql(u8, haystack[i].?, needle)) {
-                break Pos{ .x = @intCast(i % n), .y = @intCast(i / n) };
+    fn find2d(this: @This(), needle: []const u8) ?Pos {
+        return for (0..this.n * this.n) |i| {
+            if (std.mem.eql(u8, this.cells[i].?, needle)) {
+                break Pos{ .x = @intCast(i % this.n), .y = @intCast(i / this.n) };
             }
         } else null;
     }
 
-    fn mirror(m: []?[]const u8, n: usize) void {
-        for (0..n) |y| {
-            std.mem.reverse(?[]const u8, m[y * n ..][0..n]);
+    fn mirror(this: @This()) void {
+        for (0..this.n) |y| {
+            std.mem.reverse(?[]const u8, this.cells[y * this.n ..][0..this.n]);
         }
     }
 
-    fn transpose(m: []?[]const u8, n: usize) void {
-        for (0..n) |y| {
-            for (y + 1..n) |x| {
-                std.mem.swap(?[]const u8, &m[y * n + x], &m[x * n + y]);
+    fn transpose(this: @This()) void {
+        for (0..this.n) |y| {
+            for (y + 1..this.n) |x| {
+                std.mem.swap(?[]const u8, &this.cells[y * this.n + x], &this.cells[x * this.n + y]);
             }
         }
     }
@@ -160,23 +160,23 @@ pub fn main(init: std.process.Init) !void {
 
     for (0..2) |_| {
         for (0..4) |_| {
-            Grid.transpose(grid.cells, n);
-            Grid.mirror(grid.cells, n);
+            grid.transpose();
+            grid.mirror();
 
-            const pos1 = Grid.find2d(grid.cells, n, "1").?;
-            const pos2 = Grid.find2d(grid.cells, n, "2").?;
-            const pos3 = Grid.find2d(grid.cells, n, "3").?;
+            const pos1 = grid.find2d("1").?;
+            const pos2 = grid.find2d("2").?;
+            const pos3 = grid.find2d("3").?;
 
             if (pos1.sub(pos2).eql(Pos{ .x = L1.x - L2.x, .y = L1.y - L2.y }) and pos2.sub(pos3).eql(Pos{ .x = L2.x - L3.x, .y = L2.y - L3.y }) and pos1.sub(pos3).eql(Pos{ .x = L1.x - L3.x, .y = L1.y - L3.y })) {
                 const origin = L1.sub(pos1);
 
-                const pos7 = Grid.find2d(grid.cells, n, TARGET).?;
+                const pos7 = grid.find2d(TARGET).?;
 
                 const solution = origin.add(pos7);
                 print("p2: {d},{d}\n", .{ solution.x, solution.y });
                 return;
             }
         }
-        Grid.transpose(grid.cells, n);
+        grid.transpose();
     }
 }
