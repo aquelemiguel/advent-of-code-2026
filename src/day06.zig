@@ -3,7 +3,10 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day06.in");
 
-const Graph = std.StringHashMap(std.StringHashMap(void));
+const L1 = Pos{ .x = 47, .y = 30 };
+const L2 = Pos{ .x = 29, .y = 59 };
+const L3 = Pos{ .x = 56, .y = 35 };
+const TARGET = "2026";
 
 const Pos = struct {
     x: isize,
@@ -46,7 +49,7 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, '\n');
 
-    var graph: Graph = .init(arena);
+    var graph: std.StringHashMap(std.StringHashMap(void)) = .init(arena);
 
     while (it.next()) |instr| {
         const parts = std.mem.cutScalar(u8, instr, '-').?;
@@ -143,24 +146,19 @@ pub fn main(init: std.process.Init) !void {
     const center = grid[(n / 2 * n) + n / 2].?;
     print("p1: {s}\n", .{center});
 
-    for (0..4) |_| {
+    for (0..8) |i| {
+        if (i == 4) transpose(grid, n);
         transpose(grid, n);
         mirror(grid, n);
 
         const pos1 = find2d(grid, n, "1").?;
-
         const pos2 = find2d(grid, n, "2").?;
-
         const pos3 = find2d(grid, n, "3").?;
 
-        const m1 = Pos{ .x = 47, .y = 30 };
-        const m2 = Pos{ .x = 29, .y = 59 };
-        const m3 = Pos{ .x = 56, .y = 35 };
+        if (pos1.sub(pos2).eql(Pos{ .x = L1.x - L2.x, .y = L1.y - L2.y }) and pos2.sub(pos3).eql(Pos{ .x = L2.x - L3.x, .y = L2.y - L3.y }) and pos1.sub(pos3).eql(Pos{ .x = L1.x - L3.x, .y = L1.y - L3.y })) {
+            const origin = L1.sub(pos1);
 
-        if (pos1.sub(pos2).eql(Pos{ .x = m1.x - m2.x, .y = m1.y - m2.y }) and pos2.sub(pos3).eql(Pos{ .x = m2.x - m3.x, .y = m2.y - m3.y }) and pos1.sub(pos3).eql(Pos{ .x = m1.x - m3.x, .y = m1.y - m3.y })) {
-            const origin = m1.sub(pos1);
-
-            const pos7 = find2d(grid, n, "2026").?;
+            const pos7 = find2d(grid, n, TARGET).?;
 
             const solution = origin.add(pos7);
             print("p2: {d},{d}\n", .{ solution.x, solution.y });
