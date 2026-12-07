@@ -5,40 +5,6 @@ const input = @embedFile("data/day06.in");
 
 const Graph = std.StringHashMap(std.StringHashMap(void));
 
-const Node = struct {
-    id: []const u8,
-    depth: usize = 0,
-};
-
-pub fn bfs(graph: Graph, root: []const u8) !usize {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    var queue: std.Deque(Node) = .empty;
-    try queue.pushBack(allocator, Node{ .id = root });
-
-    var visited: std.StringHashMap(void) = .init(allocator);
-
-    var height: usize = 0;
-    while (queue.popFront()) |head| {
-        if (visited.contains(head.id)) continue;
-
-        height = head.depth;
-        // print("visited: {s} with depth {d}\n", .{ head.id, head.depth });
-
-        var it = graph.get(head.id).?.keyIterator();
-        try visited.put(head.id, {});
-
-        while (it.next()) |child| {
-            if (visited.contains(child.*)) continue;
-            try queue.pushBack(allocator, Node{ .id = child.*, .depth = head.depth + 1 });
-            // print("added to queue: {s}\n", .{child.*});
-        }
-    }
-    return height;
-}
-
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, '\n');
@@ -61,16 +27,103 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    var it2 = graph.keyIterator();
-    var closest_id: ?[]const u8 = undefined;
-    var height: usize = 999;
+    const n = std.math.sqrt(graph.count());
+    const grid = try arena.alloc(?[]const u8, n * n);
+    @memset(grid, null);
 
-    while (it2.next()) |root| {
-        const h = try bfs(graph, root.*);
-        if (h < height) {
-            closest_id = root.*;
-            height = h;
+    var git = graph.iterator();
+    const start = while (git.next()) |entry| {
+        if (entry.value_ptr.*.count() == 2) break entry.key_ptr.*;
+    } else null;
+
+    grid[0] = start.?;
+
+    var kit = graph.get(start.?).?.keyIterator();
+    grid[1] = kit.next().?.*;
+    grid[n] = kit.next().?.*;
+    print("{any}\n", .{grid});
+
+    const Entry = struct { id: []const u8, idx: usize };
+
+    var queue: std.Deque(Entry) = .empty;
+    try queue.pushBack(arena, Entry{ .id = grid[1].?, .idx = 1 });
+    try queue.pushBack(arena, Entry{ .id = grid[n].?, .idx = n });
+
+    var locked: std.StringHashMap(void) = .init(arena);
+    try locked.put(grid[0].?, {});
+    try locked.put(grid[1].?, {});
+    try locked.put(grid[n].?, {});
+
+    while (queue.popFront()) |head| {
+        print("now visiting {s}\n", .{head.id});
+
+        // check top-right...
+        const x = head.idx % n;
+        const y = head.idx / n;
+
+        if (head.idx % n >= n - 1) {
+            print("ignoring {s} because it's at an edge/corner\n", .{head.id});
+            continue;
+        }
+
+        if (x < n and y > 0) {
+            const tr = grid[(y - 1) * n + (x + 1)].?;
+            print("for head {s}, TL is {d} {d}, which is {s}\n", .{ head.id, x, y, tr });
+
+            // check common between both
+            var trit = graph.get(tr).?.keyIterator();
+            const common = while (trit.next()) |k| {
+                const curr = graph.get(head.id).?;
+                if (curr.contains(k.*) and !locked.contains(k.*)) break k.*;
+            } else null;
+
+            if (common) |c| {
+                const pos = y * n + x + 1;
+                grid[pos] = c;
+                try locked.put(c, {});
+                try queue.pushBack(arena, Entry{ .id = c, .idx = pos });
+                print("the common is {s}, added it\n", .{common.?});
+            }
+
+            // put underneath, we already know
+            var currit = graph.get(head.id).?.keyIterator();
+            const remaining = while (currit.next()) |k| {
+                if (!locked.contains(k.*)) break k.*;
+            } else null;
+
+            if (remaining == null) {
+                // there's no longer digit available, ignore...
+                print("ignoring {s} because no available digits\n", .{head.id});
+                continue;
+            }
+
+            const pos2 = (y + 1) * n + x;
+            grid[pos2] = remaining.?;
+            try locked.put(remaining.?, {});
+            try queue.pushBack(arena, Entry{ .id = remaining.?, .idx = pos2 });
+
+            print("the remaining is {s}, added it\n", .{remaining.?});
+        } else {
+            // if top-right is out of bounds, this must be connected to an edge
+            var currit = graph.get(head.id).?.keyIterator();
+            const remaining = while (currit.next()) |k| {
+                const connections = graph.get(k.*).?.count();
+                // print("has {d} connections\n", .{connections});
+                if (!locked.contains(k.*) and connections != 4) break k.*;
+            } else null;
+
+            print("out of bounds, must be then {s} to the right\n", .{remaining.?});
+
+            // put remaining to the right, push to queue
+            const pos = y * n + x + 1;
+            grid[pos] = remaining.?;
+            try locked.put(remaining.?, {});
+            try queue.pushBack(arena, Entry{ .id = remaining.?, .idx = pos });
         }
     }
-    print("p1: {s}\n", .{closest_id.?});
+
+    print("{any}\n", .{grid});
+
+    const center = grid[(n / 2 * n) + n / 2].?;
+    print("p1: {s}\n", .{center});
 }
