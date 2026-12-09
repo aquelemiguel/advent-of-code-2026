@@ -3,138 +3,78 @@ const print = std.debug.print;
 
 const input = @embedFile("data/day09.in");
 
-const base_print_times = [_]struct { char: u8, cost: u64 }{
-    .{ .char = '|', .cost = 2 },
-    .{ .char = '-', .cost = 3 },
-    .{ .char = 'F', .cost = 5 },
-    .{ .char = '7', .cost = 7 },
-    .{ .char = 'L', .cost = 11 },
-    .{ .char = 'J', .cost = 13 },
+// const base_print_times = [_]struct { char: u8, cost: u64 }{
+//     .{ .char = '|', .cost = 2 },
+//     .{ .char = '-', .cost = 3 },
+//     .{ .char = 'F', .cost = 5 },
+//     .{ .char = '7', .cost = 7 },
+//     .{ .char = 'L', .cost = 11 },
+//     .{ .char = 'J', .cost = 13 },
+// };
+
+const L: u4 = 0b0001;
+const R: u4 = 0b0010;
+const U: u4 = 0b0100;
+const D: u4 = 0b1000;
+
+const Tile = struct { char: u8, mask: u4, cost: u64 };
+const tiles = [_]Tile{
+    .{ .char = '|', .mask = U | D, .cost = 2 },
+    .{ .char = '-', .mask = L | R, .cost = 3 },
+    .{ .char = 'F', .mask = R | D, .cost = 5 },
+    .{ .char = '7', .mask = L | D, .cost = 7 },
+    .{ .char = 'L', .mask = U | R, .cost = 11 },
+    .{ .char = 'J', .mask = U | L, .cost = 13 },
 };
 
-const Grid = struct {
-    n: usize,
-    items: []u8,
+fn getMask(items: []u8, n: usize, idx: usize) u4 {
+    const row = idx / n;
+    const col = idx % n;
 
-    fn init(arena: std.mem.Allocator) !@This() {
-        var it = std.mem.tokenizeScalar(u8, input, '\n');
-        const n = it.peek().?.len;
-
-        const items = try arena.alloc(u8, n * n);
-        @memset(items, '.');
-
-        var row_i: usize = 0;
-        while (it.next()) |row| : (row_i += 1) {
-            @memcpy(items[row_i * n .. row_i * n + n], row);
-        }
-        return .{ .n = n, .items = items };
-    }
-    fn at(this: @This(), row: usize, col: usize) ?*u8 {
-        if (row >= this.n or col >= this.n) return null;
-        return &this.items[row * this.n + col];
-    }
-    fn peek(this: @This(), row: usize, col: usize) u8 {
-        return if (this.at(row, col)) |p| p.* else '#';
-    }
-    fn cost(this: @This()) u64 {
-        var res: u64 = 0;
-        for (0..this.n) |row| {
-            for (0..this.n) |col| {
-                const curr = this.at(row, col).?;
-
-                for (base_print_times) |pt| {
-                    if (pt.char == curr.*) {
-                        res += @intCast(pt.cost * (1 + 1000 * col + row));
-                    }
-                }
-            }
-        }
-        return res;
-    }
-    fn debug(this: @This()) void {
-        print("\n", .{});
-        for (0..this.n) |row| {
-            print("{s}\n", .{this.items[row * this.n .. row * this.n + this.n]});
-        }
-        print("\n", .{});
-    }
-};
-
-fn solve(grid: Grid, row: usize, col: usize) ?u8 {
-    if (grid.peek(row, col) != '.') return null;
-
-    const obs_l = switch (grid.peek(row, col -% 1)) {
-        '#', '|', '7', 'J' => true,
-        else => false,
+    const left: u4 = if (col == 0) 0 else switch (items[idx - 1]) {
+        '#', '|', '7', 'J' => 0,
+        else => L,
     };
-    const obs_r = switch (grid.peek(row, col + 1)) {
-        '#', '|', 'F', 'L' => true,
-        else => false,
+    const right: u4 = if (col + 1 >= n) 0 else switch (items[idx + 1]) {
+        '#', '|', 'F', 'L' => 0,
+        else => R,
     };
-    const obs_u = switch (grid.peek(row -% 1, col)) {
-        '#', '-', 'L', 'J' => true,
-        else => false,
+    const up: u4 = if (row == 0) 0 else switch (items[idx - n]) {
+        '#', '-', 'L', 'J' => 0,
+        else => U,
     };
-    const obs_d = switch (grid.peek(row + 1, col)) {
-        '#', '-', 'F', '7' => true,
-        else => false,
+    const down: u4 = if (row + 1 >= n) 0 else switch (items[idx + n]) {
+        '#', '-', 'F', '7' => 0,
+        else => D,
     };
-    const can_l = switch (grid.peek(row, col -% 1)) {
-        '-', 'F', 'L' => true,
-        else => false,
-    };
-    const can_r = switch (grid.peek(row, col + 1)) {
-        '-', '7', 'J' => true,
-        else => false,
-    };
-    const can_u = switch (grid.peek(row -% 1, col)) {
-        '|', 'F', '7' => true,
-        else => false,
-    };
-    const can_d = switch (grid.peek(row + 1, col)) {
-        '|', 'L', 'J' => true,
-        else => false,
-    };
-    const empty_l = !can_l and !obs_l;
-    const empty_r = !can_r and !obs_r;
-    const empty_u = !can_u and !obs_u;
-    const empty_d = !can_d and !obs_d;
-
-    if (can_l and can_r) return '-';
-    if (can_u and can_d) return '|';
-    if (can_l and can_u) return 'J';
-    if (can_l and can_d) return '7';
-    if (can_r and can_u) return 'L';
-    if (can_r and can_d) return 'F';
-
-    if (obs_l and obs_u) return 'F';
-    if (obs_r and obs_u) return '7';
-    if (obs_l and obs_d) return 'L';
-    if (obs_r and obs_d) return 'J';
-
-    if (obs_u and obs_d and (empty_l or empty_r)) return '-';
-    if (obs_l and obs_r and (empty_u or empty_d)) return '|';
-    return null;
+    return left | right | up | down;
 }
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
+    var it = std.mem.tokenizeScalar(u8, input, '\n');
+    const n = it.peek().?.len;
 
-    const grid = try Grid.init(arena);
+    const items = try arena.alloc(u8, n * n);
+    @memset(items, '.');
 
-    reset: while (true) {
-        for (0..grid.n) |row| {
-            for (0..grid.n) |col| {
-                if (solve(grid, row, col)) |res| {
-                    grid.at(row, col).?.* = res;
-                    continue :reset;
-                }
-            }
-        }
-        break;
+    var row_i: usize = 0;
+    while (it.next()) |row| : (row_i += 1) {
+        @memcpy(items[row_i * n .. row_i * n + n], row);
     }
 
-    grid.debug();
+    for (0..n * n) |i| {
+        if (items[i] != '.') continue;
 
-    print("p1: {d}\n", .{grid.cost()});
+        const mask = getMask(items, n, i);
+        print("for i: {d}, mask: {b}\n", .{ i, mask });
+
+        if (@popCount(mask) == 2) {
+            items[i] = for (tiles) |tile| {
+                if (tile.mask == mask) break tile.char;
+            } else '.';
+        }
+    }
+
+    print("grid: {s}\n", .{items});
 }
