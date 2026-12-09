@@ -60,6 +60,63 @@ const Grid = struct {
     }
 };
 
+fn solve(grid: Grid, row: usize, col: usize) ?u8 {
+    if (grid.peek(row, col) != '.') return null;
+
+    const obs_l = switch (grid.peek(row, col -% 1)) {
+        '#', '|', '7', 'J' => true,
+        else => false,
+    };
+    const obs_r = switch (grid.peek(row, col + 1)) {
+        '#', '|', 'F', 'L' => true,
+        else => false,
+    };
+    const obs_u = switch (grid.peek(row -% 1, col)) {
+        '#', '-', 'L', 'J' => true,
+        else => false,
+    };
+    const obs_d = switch (grid.peek(row + 1, col)) {
+        '#', '-', 'F', '7' => true,
+        else => false,
+    };
+    const can_l = switch (grid.peek(row, col -% 1)) {
+        '-', 'F', 'L' => true,
+        else => false,
+    };
+    const can_r = switch (grid.peek(row, col + 1)) {
+        '-', '7', 'J' => true,
+        else => false,
+    };
+    const can_u = switch (grid.peek(row -% 1, col)) {
+        '|', 'F', '7' => true,
+        else => false,
+    };
+    const can_d = switch (grid.peek(row + 1, col)) {
+        '|', 'L', 'J' => true,
+        else => false,
+    };
+    const empty_l = !can_l and !obs_l;
+    const empty_r = !can_r and !obs_r;
+    const empty_u = !can_u and !obs_u;
+    const empty_d = !can_d and !obs_d;
+
+    if (can_l and can_r) return '-';
+    if (can_u and can_d) return '|';
+    if (can_l and can_u) return 'J';
+    if (can_l and can_d) return '7';
+    if (can_r and can_u) return 'L';
+    if (can_r and can_d) return 'F';
+
+    if (obs_l and obs_u) return 'F';
+    if (obs_r and obs_u) return '7';
+    if (obs_l and obs_d) return 'L';
+    if (obs_r and obs_d) return 'J';
+
+    if (obs_u and obs_d and (empty_l or empty_r)) return '-';
+    if (obs_l and obs_r and (empty_u or empty_d)) return '|';
+    return null;
+}
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
 
@@ -68,107 +125,8 @@ pub fn main(init: std.process.Init) !void {
     reset: while (true) {
         for (0..grid.n) |row| {
             for (0..grid.n) |col| {
-                if (grid.peek(row, col) != '.') continue;
-
-                const curr = grid.at(row, col).?;
-
-                const obs_l = switch (grid.peek(row, col -% 1)) {
-                    '#', '|', '7', 'J' => true,
-                    else => false,
-                };
-                const obs_r = switch (grid.peek(row, col + 1)) {
-                    '#', '|', 'F', 'L' => true,
-                    else => false,
-                };
-                const obs_u = switch (grid.peek(row -% 1, col)) {
-                    '#', '-', 'L', 'J' => true,
-                    else => false,
-                };
-                const obs_d = switch (grid.peek(row + 1, col)) {
-                    '#', '-', 'F', '7' => true,
-                    else => false,
-                };
-                const can_l = switch (grid.peek(row, col -% 1)) {
-                    '-', 'F', 'L' => true,
-                    else => false,
-                };
-                const can_r = switch (grid.peek(row, col + 1)) {
-                    '-', '7', 'J' => true,
-                    else => false,
-                };
-                const can_u = switch (grid.peek(row -% 1, col)) {
-                    '|', 'F', '7' => true,
-                    else => false,
-                };
-                const can_d = switch (grid.peek(row + 1, col)) {
-                    '|', 'L', 'J' => true,
-                    else => false,
-                };
-                const empty_l = switch (grid.peek(row, col -% 1)) {
-                    '.' => true,
-                    else => false,
-                };
-                const empty_r = switch (grid.peek(row, col + 1)) {
-                    '.' => true,
-                    else => false,
-                };
-                const empty_u = switch (grid.peek(row -% 1, col)) {
-                    '.' => true,
-                    else => false,
-                };
-                const empty_d = switch (grid.peek(row + 1, col)) {
-                    '.' => true,
-                    else => false,
-                };
-
-                if (can_l and can_r) {
-                    curr.* = '-';
-                    continue :reset;
-                }
-                if (can_u and can_d) {
-                    curr.* = '|';
-                    continue :reset;
-                }
-                if (can_l and can_u) {
-                    curr.* = 'J';
-                    continue :reset;
-                }
-                if (can_l and can_d) {
-                    curr.* = '7';
-                    continue :reset;
-                }
-                if (can_r and can_u) {
-                    curr.* = 'L';
-                    continue :reset;
-                }
-                if (can_r and can_d) {
-                    curr.* = 'F';
-                    continue :reset;
-                }
-
-                if (obs_l and obs_u) {
-                    curr.* = 'F';
-                    continue :reset;
-                }
-                if (obs_r and obs_u) {
-                    curr.* = '7';
-                    continue :reset;
-                }
-                if (obs_l and obs_d) {
-                    curr.* = 'L';
-                    continue :reset;
-                }
-                if (obs_r and obs_d) {
-                    curr.* = 'J';
-                    continue :reset;
-                }
-
-                if (obs_u and obs_d and (empty_l or empty_r)) {
-                    curr.* = '-';
-                    continue :reset;
-                }
-                if (obs_l and obs_r and (empty_u or empty_d)) {
-                    curr.* = '|';
+                if (solve(grid, row, col)) |res| {
+                    grid.at(row, col).?.* = res;
                     continue :reset;
                 }
             }
