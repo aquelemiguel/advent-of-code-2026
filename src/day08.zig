@@ -14,6 +14,14 @@ fn charAt(seed: []const u8, index: u64) u8 {
     return seed[i];
 }
 
+fn crack(arena: std.mem.Allocator, seed: []const u8, start: u64, len: u64) ![]const u8 {
+    var buf: std.ArrayList(u8) = .empty;
+    for (start..@intCast(start + len)) |i| {
+        try buf.append(arena, charAt(seed, i));
+    }
+    return buf.items;
+}
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, '\n');
@@ -21,22 +29,13 @@ pub fn main(init: std.process.Init) !void {
     const seed = std.mem.cutPrefix(u8, it.next().?, "Seed: ").?;
     print("{s}\n", .{seed});
 
-    const pw_start = try std.fmt.parseInt(
-        u64,
-        std.mem.cutPrefix(u8, it.next().?, "Password start: ").?,
-        10,
-    ) - 1;
+    const raw_start = std.mem.cutPrefix(u8, it.next().?, "Password start: ").?;
+    const start = try std.fmt.parseInt(u64, raw_start, 10) - 1;
 
-    const pw_length = try std.fmt.parseInt(
-        u64,
-        std.mem.cutPrefix(u8, it.next().?, "Password length: ").?,
-        10,
-    );
+    const raw_len = std.mem.cutPrefix(u8, it.next().?, "Password length: ").?;
+    const len = try std.fmt.parseInt(u64, raw_len, 10);
 
-    var buf: std.ArrayList(u8) = .empty;
-    for (pw_start..@intCast(pw_start + pw_length)) |i| {
-        try buf.append(arena, charAt(seed, i));
-    }
-
-    print("p1: {s}\n", .{buf.items});
+    const p1 = try crack(arena, seed, start, len);
+    const p2 = try crack(arena, seed, start + 100000000000000, len);
+    print("p1: {s}\np2: {s}\n", .{ p1, p2 });
 }
