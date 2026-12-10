@@ -1,6 +1,12 @@
 # advent-of-code-2026
 
-My personal solutions for AoC 2026, in [Zig](https://ziglang.org/).
+My personal solutions for AoC 2026, in [Zig 0.17.1](https://ziglang.org/).
+
+## Usage
+
+```
+zig build run -Dday=[day] -Doptimize=ReleaseFast
+```
 
 #### *"The Christmas lizard" by Adam Dietze*
 
