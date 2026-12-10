@@ -78,6 +78,116 @@ fn getCost(items: []u8, n: usize) u64 {
     return cost;
 }
 
+fn debugCircuit(items: []u8, n: usize) void {
+    for (0..n) |i| print("{s}\n", .{items[i * n .. i * n + n]});
+}
+
+fn walk(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
+    var prev: usize = 0;
+    var i: usize = 0;
+
+    const visited = try arena.alloc(bool, n * n);
+    @memset(visited, false);
+
+    var start: usize = 0;
+    var total: usize = 0;
+
+    for (0..n * n) |k| {
+        if (items[k] == '#') {
+            visited[k] = true;
+        } else {
+            total += 1;
+            start = k;
+        }
+    }
+
+    i = start;
+
+    var steps: usize = 0;
+    while (true) {
+        if (steps == total) break;
+        if (visited[i]) return false;
+        visited[i] = true;
+        steps += 1;
+
+        const i_row = i / n;
+        const i_col = i % n;
+
+        const p_row = prev / n;
+        const p_col = prev % n;
+        const cloned = i;
+
+        switch (items[i]) {
+            '|' => {
+                if (p_row < i_row) i += n else i -= n;
+            },
+            '-' => {
+                if (p_col < i_col) i += 1 else i -= 1;
+            },
+            'F' => {
+                if (p_row == i_row) i += n else i += 1;
+            },
+            '7' => {
+                if (p_row == i_row) i += n else i -= 1;
+            },
+            'L' => {
+                if (p_row == i_row) i -= n else i += 1;
+            },
+            'J' => {
+                if (p_row == i_row) i -= n else i -= 1;
+            },
+            else => unreachable,
+        }
+        prev = cloned;
+    }
+    return true;
+}
+
+fn search(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
+    // print("trying...\n", .{});
+    // debugCircuit(items, n);
+
+    for (0..n * n) |i| {
+        if (items[i] != '.') continue;
+
+        const mask = getEmptyMask(items, n, i);
+        // print("empty mask for {d}:\t{b:0>4}\n", .{ i, mask });
+
+        const obs_mask = ~getObstacleMask(items, n, i);
+        // print("obs mask for {d}:\t{b:0>4}\n", .{ i, obs_mask });
+
+        var options: [6]u8 = undefined;
+        var len: usize = 0;
+
+        for (tiles) |tile| {
+            if (tile.mask & obs_mask == 0 and tile.mask & mask == mask) {
+                options[len] = tile.char;
+                len += 1;
+            }
+        }
+
+        if (len == 0) {
+            return false;
+        }
+        if (len == 1) {
+            items[i] = options[0];
+            continue;
+        }
+
+        for (options[0..len]) |option| {
+            var attempt = try arena.dupe(u8, items);
+            attempt[i] = option;
+
+            if (try search(arena, attempt, n)) {
+                @memcpy(items, attempt);
+                return true;
+            }
+        }
+        return false;
+    }
+    return try walk(arena, items, n);
+}
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var it = std.mem.tokenizeScalar(u8, input, '\n');
@@ -122,4 +232,9 @@ pub fn main(init: std.process.Init) !void {
     }
 
     print("p1: {d}\n", .{getCost(items, n)});
+    // debugCircuit(items, n);
+
+    _ = try search(arena, items, n);
+    // debugCircuit(items, n);
+    print("p2: {d}\n", .{getCost(items, n)});
 }
