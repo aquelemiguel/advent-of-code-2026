@@ -78,8 +78,46 @@ fn getCost(items: []u8, n: usize) u64 {
     return cost;
 }
 
-fn debugCircuit(items: []u8, n: usize) void {
-    for (0..n) |i| print("{s}\n", .{items[i * n .. i * n + n]});
+fn maskOf(c: u8) u4 {
+    for (tiles) |t| if (t.char == c) return t.mask;
+    return 0;
+}
+
+fn isBadLoop(items: []const u8, n: usize, start: usize, total: usize) bool {
+    var curr = start;
+    var from: u4 = 0;
+    var len: usize = 0;
+
+    while (true) {
+        const m = maskOf(items[curr]) & ~from;
+        switch (m & (~m +% 1)) {
+            L => {
+                curr -= 1;
+                from = R;
+            },
+            R => {
+                curr += 1;
+                from = L;
+            },
+            U => {
+                curr -= n;
+                from = D;
+            },
+            D => {
+                curr += n;
+                from = U;
+            },
+            else => return false,
+        }
+        len += 1;
+
+        if (items[curr] == '.') {
+            return false;
+        }
+        if (curr == start) {
+            return len != total;
+        }
+    }
 }
 
 fn walk(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
@@ -87,6 +125,7 @@ fn walk(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
     var i: usize = 0;
 
     const visited = try arena.alloc(bool, n * n);
+    defer arena.free(visited);
     @memset(visited, false);
 
     var start: usize = 0;
@@ -143,18 +182,12 @@ fn walk(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
     return true;
 }
 
-fn search(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
-    // print("trying...\n", .{});
-    // debugCircuit(items, n);
-
+fn search(arena: std.mem.Allocator, items: []u8, n: usize, total: usize) !bool {
     for (0..n * n) |i| {
         if (items[i] != '.') continue;
 
         const mask = getEmptyMask(items, n, i);
-        // print("empty mask for {d}:\t{b:0>4}\n", .{ i, mask });
-
         const obs_mask = ~getObstacleMask(items, n, i);
-        // print("obs mask for {d}:\t{b:0>4}\n", .{ i, obs_mask });
 
         var options: [6]u8 = undefined;
         var len: usize = 0;
@@ -171,14 +204,19 @@ fn search(arena: std.mem.Allocator, items: []u8, n: usize) !bool {
         }
         if (len == 1) {
             items[i] = options[0];
+            if (isBadLoop(items, n, i, total)) {
+                return false;
+            }
             continue;
         }
 
         for (options[0..len]) |option| {
-            var attempt = try arena.dupe(u8, items);
+            const attempt = try arena.dupe(u8, items);
+            defer arena.free(attempt);
             attempt[i] = option;
+            if (isBadLoop(attempt, n, i, total)) continue;
 
-            if (try search(arena, attempt, n)) {
+            if (try search(arena, attempt, n, total)) {
                 @memcpy(items, attempt);
                 return true;
             }
@@ -232,9 +270,12 @@ pub fn main(init: std.process.Init) !void {
     }
 
     print("p1: {d}\n", .{getCost(items, n)});
-    // debugCircuit(items, n);
 
-    _ = try search(arena, items, n);
-    // debugCircuit(items, n);
+    var total: usize = 0;
+    for (items) |c| {
+        if (c != '#') total += 1;
+    }
+
+    _ = try search(arena, items, n, total);
     print("p2: {d}\n", .{getCost(items, n)});
 }
