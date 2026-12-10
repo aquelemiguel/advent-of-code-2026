@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day08.in");
+const input = @embedFile("input.txt");
 const p2_offset = 100_000_000_000_000;
 
 fn charAt(seed: []const u8, index: u64) u8 {

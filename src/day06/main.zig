@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day06.in");
+const input = @embedFile("input.txt");
 
 const Graph = std.StringHashMap(std.StringHashMap(void));
 

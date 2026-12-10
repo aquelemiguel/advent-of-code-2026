@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day05.in");
+const input = @embedFile("input.txt");
 
 fn parse(op: []const u8, n: u32) !u32 {
     if (std.mem.eql(u8, op, "[oct]")) {

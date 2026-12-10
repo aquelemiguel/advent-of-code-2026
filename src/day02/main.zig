@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day02.in");
+const input = @embedFile("input.txt");
 const colors = "roygbv";
 
 fn rank(c: u8) usize {

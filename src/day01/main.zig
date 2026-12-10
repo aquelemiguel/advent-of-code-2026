@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day01.in");
+const input = @embedFile("input.txt");
 
 fn product(items: []const u64) u64 {
     var total: u64 = 1;

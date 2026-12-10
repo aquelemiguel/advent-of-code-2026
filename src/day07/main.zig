@@ -1,8 +1,8 @@
 const std = @import("std");
-const z3 = @import("utils/z3.zig");
+const z3 = @import("utils").z3;
 const print = std.debug.print;
 
-const input = @embedFile("data/day07.in");
+const input = @embedFile("input.txt");
 
 const Pos = struct {
     x: isize,

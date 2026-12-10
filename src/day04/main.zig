@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day04.in");
+const input = @embedFile("input.txt");
 
 fn fix(bar: []const u8) usize {
     var step: usize = 1;

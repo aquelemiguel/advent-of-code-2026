@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day09.in");
+const input = @embedFile("input.txt");
 
 const L: u4 = 0b0001;
 const R: u4 = 0b0010;

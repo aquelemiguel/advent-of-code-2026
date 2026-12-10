@@ -1,7 +1,7 @@
 const std = @import("std");
 const print = std.debug.print;
 
-const input = @embedFile("data/day03.in");
+const input = @embedFile("input.txt");
 const MAX_LINES = 256;
 
 const Pos = struct {

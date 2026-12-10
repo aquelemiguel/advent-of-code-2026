@@ -2,6 +2,6 @@
 zig-out/
 zig-pkg/
 *.o
-*.in
+*.txt
 
 .vscode/
